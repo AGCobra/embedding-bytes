@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite storage overhead for 1,536-dimensional embeddings</title>
+<meta name="description" content="How 1,000 vectors fit into SQLite files. Compare seven page sizes for float32, float16 and int8 BLOBs, with reproducible Python and CSV data.">
+<link rel="canonical" href="https://agcobra.github.io/embedding-bytes/">
+</head>
+<body>
+<main>
+<h1>What do 1,000 embeddings cost on disk in SQLite?</h1>
+<p><strong>8,208,384 bytes</strong> for 1,000 float32 vectors of 1,536 dimensions in our 4 KiB page test. The vectors themselves took 6,144,000 bytes. The remaining 2,064,384 bytes added 33.6% to the payload.</p>
+<h2>4,096 vs 8,192 byte pages</h2>
+<p>Each vector is a 6,144 byte BLOB. With 4,096 byte pages, SQLite used 2,004 pages, including 1,000 overflow pages. Doubling the page size cut the count to 1,002, including zero overflow pages. The two files were exactly the same length.</p>
+<p>The tie depended on row count. A second run with 3,000 rows took 24,612,864 bytes at 4 KiB and 24,616,960 bytes at 8 KiB.</p>
+<table>
+<caption>Float32, 1,000 vectors</caption>
+<thead><tr><th scope="col">Page (KiB)</th><th scope="col">File (bytes)</th><th scope="col">Extra</th><th scope="col">Overflow pages</th></tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td>6,273,024</td><td>2.10%</td><td>6,000</td></tr>
+<tr><th scope="row">2</th><td>6,404,096</td><td>4.23%</td><td>3,000</td></tr>
+<tr><th scope="row">4</th><td>8,208,384</td><td>33.60%</td><td>1,000</td></tr>
+<tr><th scope="row">8</th><td>8,208,384</td><td>33.60%</td><td>0</td></tr>
+<tr><th scope="row">16</th><td>8,224,768</td><td>33.87%</td><td>0</td></tr>
+<tr><th scope="row">32</th><td>6,619,136</td><td>7.73%</td><td>0</td></tr>
+<tr><th scope="row">64</th><td>6,684,672</td><td>8.80%</td><td>0</td></tr>
+</tbody>
+</table>
+<h2>Changing the vector format</h2>
+<p>At 4 KiB per page, 1,000 float16 vectors took 4,112,384 bytes. The same count of int8 vectors took 2,056,192 bytes. These file sizes exclude any quantization scales. <a href="https://embedding-bytes.vercel.app/">Calculate the raw size for your dimensions and budget.</a></p>
+<h2>How we measured</h2>
+<p>Each database started empty in SQLite 3.53.4. We inserted one BLOB per row in a single transaction into a rowid table with no extra columns or indexes. We closed the database, measured the main file and checked its length against page count times page size. Zeroes and seeded random values gave identical file lengths for all 21 cases.</p>
+<p>These figures describe logical file size. They exclude journal space, filesystem allocation and vector indexes. We did not test query speed.</p>
+<p><a href="https://github.com/AGCobra/embedding-bytes/blob/main/measure.py">Reproduce in Python</a> · <a href="https://github.com/AGCobra/embedding-bytes/blob/main/storage.csv">See all 21 measurements</a></p>
+</main>
+</body>
+</html>
